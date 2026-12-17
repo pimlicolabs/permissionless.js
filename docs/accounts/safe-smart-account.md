@@ -78,7 +78,7 @@ type SafeVersion = "1.4.1" | "1.5.0"
 ## Implementation Details
 
 - **Multi-owner:** Supports multiple owners with configurable threshold
-- **WebAuthn:** One WebAuthn account supported per Safe (for passkey authentication)
+- **WebAuthn:** One WebAuthn account supported per Safe (for passkey authentication). Not supported with `erc7579LaunchpadAddress`: use an ERC-7579 WebAuthn validator module instead
 - **ERC-7579:** Supported when `erc7579LaunchpadAddress` is provided
 - **ERC-1271:** Full support for `signMessage` and `signTypedData`
 - **Signing:** Multi-sig signatures are concatenated and sorted by owner address
