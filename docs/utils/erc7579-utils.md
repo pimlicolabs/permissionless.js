@@ -68,6 +68,11 @@ The function accepts different parameter shapes based on the call type:
 | `"batchcall"` | `0x01` |
 | `"delegatecall"` | `0xff` |
 
+| `revertOnError` | Exec type byte |
+|------|-----------|
+| `true` or omitted | `0x00` (default: revert if any call fails) |
+| `false` | `0x01` (try: failed calls are skipped) |
+
 ### Example
 
 ```typescript
