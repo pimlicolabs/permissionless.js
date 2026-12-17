@@ -16,6 +16,7 @@ import {
     encodeFunctionData,
     encodePacked,
     getContractAddress,
+    hashMessage,
     hexToBigInt,
     keccak256,
     parseAbiParameters
@@ -317,7 +318,9 @@ export async function toBiconomySmartAccount(
         },
         async signMessage({ message }) {
             let signature = await localOwner.signMessage({
-                message
+                // The validator also accepts EIP-191 of the hash: sign that, so a
+                // message signature is never `personal_sign(userOpHash)`.
+                message: { raw: hashMessage(message) }
             })
 
             const potentiallyIncorrectV = Number.parseInt(
