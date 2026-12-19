@@ -51,10 +51,12 @@ export function decode7579Calls(callData: Hex): DecodeCallDataReturnType {
     const mode = decoded.args[0]
     const executionCalldata = decoded.args[1]
 
-    const callType = slice(mode, 0, 1) // First byte
-    const revertOnError = slice(mode, 1, 2) // Second byte
-    const selector = slice(mode, 3, 7) as Hex // bytes 5-8
-    const context = slice(mode, 7) as Hex // bytes 9-32
+    // ERC-7579 ModeCode layout (bytes32):
+    // callType (1) | execType (1) | unused (4) | modeSelector (4) | modePayload (22)
+    const callType = slice(mode, 0, 1) // byte 0
+    const revertOnError = slice(mode, 1, 2) // byte 1 (execType)
+    const selector = slice(mode, 6, 10) as Hex // bytes 6-9 (modeSelector)
+    const context = slice(mode, 10) as Hex // bytes 10-31 (modePayload)
 
     let type: CallType
     switch (BigInt(callType)) {
