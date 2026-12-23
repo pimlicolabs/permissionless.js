@@ -57,7 +57,7 @@ import { encodeCallData } from "./utils/encodeCallData.js"
 import { getNonceKeyWithEncoding } from "./utils/getNonceKey.js"
 import { isKernelV2 } from "./utils/isKernelV2.js"
 import { isWebAuthnAccount } from "./utils/isWebAuthnAccount.js"
-import { signMessage } from "./utils/signMessage.js"
+import { signHashWithWebAuthn, signMessage } from "./utils/signMessage.js"
 import { signTypedData } from "./utils/signTypedData.js"
 
 type EntryPointVersion = "0.6" | "0.7"
@@ -966,14 +966,7 @@ export async function toKernelSmartAccount<
             })
 
             const signature = isWebAuthnAccount(owner)
-                ? await signMessage({
-                      owner,
-                      message: { raw: hash },
-                      chainId,
-                      address: await this.getAddress(),
-                      version: kernelVersion,
-                      eip7702: false
-                  })
+                ? await signHashWithWebAuthn({ owner, hash })
                 : await owner.signMessage({
                       message: { raw: hash }
                   })
