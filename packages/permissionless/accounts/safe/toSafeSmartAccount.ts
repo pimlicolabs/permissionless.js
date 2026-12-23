@@ -1757,8 +1757,7 @@ export async function toSafeSmartAccount<
                     position += 32
 
                     const dataLength = Number(
-                        BigInt(slice(dataToDecode, position, position + 32)) *
-                            BigInt(2)
+                        BigInt(slice(dataToDecode, position, position + 32))
                     )
 
                     position += 32
