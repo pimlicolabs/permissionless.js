@@ -33,6 +33,11 @@ export type SendUserOperationSyncParameters<
     /**
      * Time (ms) from sending the user operation to having its receipt, covering
      * the bundler call and any receipt polling.
+     *
+     * When the bundler can't send it right away it adds it to its mempool
+     * instead, and this action polls for the receipt. That takes at least a
+     * block, so on slow chains (e.g. Ethereum mainnet) set this above the
+     * block time or expect a `pending` error.
      * @default client.transport.timeout ?? 10_000
      */
     timeout?: number | undefined
@@ -46,14 +51,22 @@ export type SendUserOperationSyncParameters<
 export type SendUserOperationSyncReturnType = UserOperationReceipt
 
 export type SendUserOperationSyncErrorKind =
-    /** Rejected before sending (invalid fields, gas limits, simulation). Nothing was sent. */
+    /**
+     * The bundler refused the user operation (invalid fields, gas limits,
+     * simulation) and did not send it or add it to its mempool.
+     */
     | "rejected"
     /**
      * The bundle landed but reverted, so it didn't execute the user operation.
      * Another bundler may have included it first: check `getUserOperationReceipt` before resending.
      */
     | "bundle_reverted"
-    /** May have been sent, but no receipt before `timeout`. Keep polling `getUserOperationReceipt`. */
+    /**
+     * Sent, or added to the bundler's mempool, or may have been sent, but no
+     * receipt before `timeout`. It can still be included: keep polling
+     * `getUserOperationReceipt` and don't send a new user operation for the
+     * same action.
+     */
     | "pending"
     /** The bundler couldn't send the bundle and no receipt showed up before `timeout`. */
     | "not_found"
@@ -61,7 +74,12 @@ export type SendUserOperationSyncErrorKind =
 export class SendUserOperationSyncError extends BaseError {
     readonly kind: SendUserOperationSyncErrorKind
     readonly userOperationHash: Hash
-    /** Whether sending the same user operation again is safe. */
+    /**
+     * Whether the user operation still needs sending. Resending this exact
+     * signed user operation is replay-safe (it has the same nonce), but a new
+     * user operation for the same action is not: if `canResend` is false it
+     * may execute alongside this one.
+     */
     readonly canResend: boolean
 
     constructor({
@@ -100,12 +118,14 @@ const deadlineExceeded = Symbol("deadlineExceeded")
 
 /**
  * Sends a user operation in its own bundle via `pimlico_sendUserOperationNow`
- * and returns its receipt, without waiting for the mempool.
+ * and returns its receipt, without waiting for the mempool when the bundler
+ * can send it right away.
  *
- * Never resends on its own. Sending and any receipt polling must finish within
- * `timeout` ms. Otherwise it throws a {@link SendUserOperationSyncError} whose
- * `kind` says what happened and whose `canResend` says whether sending the same
- * user operation again is safe.
+ * Never resends on its own. If the bundler adds the user operation to its
+ * mempool instead of sending it right away, it polls for the receipt. Sending
+ * and any receipt polling must finish within `timeout` ms. Otherwise it throws
+ * a {@link SendUserOperationSyncError} whose `kind` says what happened and
+ * whose `canResend` says whether the user operation still needs sending.
  *
  * - Docs: https://docs.pimlico.io/references/bundler/endpoints/pimlico_sendUserOperationNow
  *
@@ -234,7 +254,17 @@ export async function sendUserOperationSync<
                   (e) => e instanceof RpcRequestError
               ) as RpcRequestError | null)
             : null
-    const data = rpcError?.data as { transactionHash?: Hash } | undefined
+    const data = rpcError?.data as
+        | { transactionHash?: Hash; userOpHash?: Hash }
+        | undefined
+
+    // The bundler couldn't send it right away (no free executor, or instant
+    // bundling is off) and added it to its mempool, which will bundle it.
+    // Alto answers -32602 with the hash, so this isn't a rejection.
+    const queued =
+        !!rpcError &&
+        (!!data?.userOpHash ||
+            /added to the mempool/i.test(rpcError.details ?? ""))
 
     if (rpcError?.code === -32521) {
         throw new SendUserOperationSyncError({
@@ -245,7 +275,12 @@ export async function sendUserOperationSync<
         })
     }
 
-    if (rpcError && !data?.transactionHash && rpcError.code !== -32603) {
+    if (
+        rpcError &&
+        !queued &&
+        !data?.transactionHash &&
+        rpcError.code !== -32603
+    ) {
         const calls = (parameters as { calls?: unknown }).calls
         throw new SendUserOperationSyncError({
             cause: getUserOperationError(
@@ -260,12 +295,15 @@ export async function sendUserOperationSync<
         })
     }
 
-    // Sent but not included yet, internal error, or no answer at all:
-    // poll until the deadline, never resend.
+    // Sent or queued but not included yet, internal error, or no answer at
+    // all: poll until the deadline, never resend.
     const receipt = await waitForReceipt()
     if (receipt) return receipt
     throw new SendUserOperationSyncError({
         cause: error,
+        message: queued
+            ? "User operation was added to the bundler's mempool but is not included yet. Poll `getUserOperationReceipt` instead of resending."
+            : undefined,
         // Only -32603 without a transaction hash means it wasn't sent.
         kind:
             rpcError?.code === -32603 && !data?.transactionHash
