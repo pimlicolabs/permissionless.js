@@ -1,5 +1,24 @@
 # permissionless
 
+## 0.6.0
+
+### Minor Changes
+
+- f26a31b124922284ed750a37088c425290602b17: Fixed the ERC-7579 `revertOnError` flag, which was inverted. `encode7579Calls`, `encodeExecutionMode` and `supportsExecutionMode` now encode `revertOnError: true` (or omitted) as exec type `0x00` (revert on failure) and `false` as `0x01` (try mode, failed calls are skipped). `decode7579Calls` reports `revertOnError: true` for exec type `0x00`.
+
+  Breaking: `revertOnError: true` used to produce try mode, and `revertOnError: false` used to produce reverting execution. If you passed `revertOnError: false` to get atomic execution, pass `true` or omit the flag. Built-in accounts (Kernel, Safe, Nexus, Etherspot) are unchanged and still encode reverting execution.
+
+- 62b1a4fea5011f86199f467fa315c1756c8f23a6: `toSafeSmartAccount` now rejects WebAuthn owners when `erc7579LaunchpadAddress` is set, at runtime and in the parameter types.
+
+  In ERC-7579 mode the passkey public key was never part of the address derivation and `SafeWebAuthnSharedSigner` was never configured, so every passkey Safe with the same settings got the same counterfactual address, and `Safe7579Launchpad` can never validate the passkey's signature. Funds sent to such an address could not be moved.
+
+  Breaking: passing a WebAuthn owner together with `erc7579LaunchpadAddress` now throws. To use a passkey with a Safe 7579 account, install an ERC-7579 WebAuthn validator module through `validators`. If you already deployed a Safe 7579 account with an EOA and a passkey owner, drop the passkey from `owners` and pass the account's `address`.
+
+### Patch Changes
+
+- ea4a700763533426917e5afdb00950080d4256bf: Fixed Nexus `getNonce` reducing the nonce key modulo `0xffffff` instead of masking it to 3 bytes, which made key `0xffffff` unreachable and mapped `k` and `k + 0xffffff` to the same key.
+- 27d2ae96e843d179e66511def543d7704f7cabb5: Fixed `sendTransaction` (and `writeContract`) dropping an explicit `nonce: 0` and using the account's current EntryPoint nonce instead.
+
 ## 0.5.2
 
 ### Patch Changes
