@@ -111,7 +111,7 @@ export async function sendTransaction<
             account,
             maxFeePerGas,
             maxPriorityFeePerGas,
-            nonce: nonce ? BigInt(nonce) : undefined
+            nonce: nonce === undefined ? undefined : BigInt(nonce)
         })
     } else {
         userOpHash = await getAction(
