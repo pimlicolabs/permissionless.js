@@ -1,4 +1,12 @@
-import { http, RpcRequestError, custom, zeroAddress } from "viem"
+import {
+    http,
+    type Hash,
+    RpcRequestError,
+    createTestClient,
+    custom,
+    parseEther,
+    zeroAddress
+} from "viem"
 import { foundry } from "viem/chains"
 import { describe, expect } from "vitest"
 import { testWithRpc } from "../../../permissionless-test/src/testWithRpc"
@@ -9,6 +17,7 @@ import {
 } from "../../../permissionless-test/src/utils"
 import { createSmartAccountClient } from "../../clients/createSmartAccountClient"
 import { pimlicoActions } from "../../clients/decorators/pimlico"
+import { createPimlicoClient } from "../../clients/pimlico"
 import {
     SendUserOperationSyncError,
     sendUserOperationSync
@@ -146,6 +155,86 @@ describe.each(["0.7", "0.8"] as const)(
             expect(error.canResend).toBe(false)
         })
 
+        testWithRpc(
+            "returns the receipt when the bundler queues the user operation",
+            async ({ rpc }) => {
+                const alto = http(rpc.altoRpc)({ chain: foundry })
+                const testClient = createTestClient({
+                    mode: "anvil",
+                    chain: foundry,
+                    transport: http(rpc.anvilRpc)
+                })
+                const account = await getSimpleAccountClient({
+                    ...rpc,
+                    entryPoint: { version }
+                })
+                await testClient.setBalance({
+                    address: account.address,
+                    value: parseEther("1")
+                })
+                const pimlicoClient = createPimlicoClient({
+                    transport: http(rpc.altoRpc),
+                    entryPoint: account.entryPoint
+                })
+                const smartAccountClient = createSmartAccountClient({
+                    client: getPublicClient(rpc.anvilRpc),
+                    chain: foundry,
+                    account,
+                    pollingInterval: 100,
+                    userOperation: {
+                        estimateFeesPerGas: async () =>
+                            (await pimlicoClient.getUserOperationGasPrice())
+                                .fast
+                    },
+                    bundlerTransport: custom({
+                        async request({ method, params }) {
+                            if (method !== "pimlico_sendUserOperationNow") {
+                                return alto.request({ method, params } as never)
+                            }
+                            // What Alto does when no executor is free, or
+                            // with --skip-instant-bundling: add the userOp to
+                            // the mempool and answer -32602 with its hash.
+                            const userOpHash = (await alto.request({
+                                method: "eth_sendUserOperation",
+                                params
+                            } as never)) as Hash
+                            // The mempool bundles it after the answer. The
+                            // test bundler may already have, so ignore errors.
+                            setTimeout(() => {
+                                alto.request({
+                                    method: "debug_bundler_sendBundleNow",
+                                    params: []
+                                } as never)
+                                    .catch(() => {})
+                                    .then(() => testClient.mine({ blocks: 1 }))
+                            }, 300)
+                            throw new RpcRequestError({
+                                body: {},
+                                url: rpc.altoRpc,
+                                error: {
+                                    code: -32602,
+                                    message:
+                                        "userOperation was added to the mempool. Track it with eth_getUserOperationReceipt",
+                                    data: { userOpHash }
+                                }
+                            })
+                        }
+                    })
+                })
+
+                const receipt = await sendUserOperationSync(
+                    smartAccountClient,
+                    {
+                        calls: [{ to: zeroAddress, data: "0x", value: 0n }],
+                        timeout: 10_000
+                    }
+                )
+
+                expect(receipt.success).toBe(true)
+                expect(receipt.sender).toBe(smartAccountClient.account.address)
+            }
+        )
+
         // Responses the local bundler can't produce on demand.
         testWithRpc.for([
             {
@@ -164,6 +253,27 @@ describe.each(["0.7", "0.8"] as const)(
                     message:
                         "userOperation was submitted but is not yet included",
                     data: { transactionHash: `0x${"ab".repeat(32)}` }
+                },
+                kind: "pending",
+                canResend: false
+            },
+            {
+                // Alto added it to its mempool instead of bundling it now.
+                error: {
+                    code: -32602,
+                    message:
+                        "userOperation was added to the mempool. Track it with eth_getUserOperationReceipt",
+                    data: { userOpHash: `0x${"cd".repeat(32)}` }
+                },
+                kind: "pending",
+                canResend: false
+            },
+            {
+                // Same, from a bundler that drops the error data.
+                error: {
+                    code: -32602,
+                    message:
+                        "userOperation was added to the mempool. Track it with eth_getUserOperationReceipt"
                 },
                 kind: "pending",
                 canResend: false
