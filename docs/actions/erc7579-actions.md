@@ -237,7 +237,7 @@ async function supportsExecutionMode(
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
 | `type` | `CallType` | Yes | Execution mode type |
-| `revertOnError` | `boolean` | No | Revert behavior |
+| `revertOnError` | `boolean` | No | `true` (default) reverts the whole execution if any call fails (exec type `0x00`); `false` uses try mode (`0x01`), where failed calls are skipped |
 | `selector` | `Hex` | No | Function selector |
 | `context` | `Hex` | No | Additional context |
 | `account` | `SmartAccount` | No | Override client's account |

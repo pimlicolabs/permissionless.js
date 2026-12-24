@@ -6,7 +6,7 @@ describe("decode7579Calls", () => {
     test("decodes selector and context from the ERC-7579 mode layout", () => {
         const mode = {
             type: "call",
-            revertOnError: true,
+            revertOnError: false,
             selector: "0xdeadbeef",
             context: "0x11223344556677889900aabbccddeeff001122334455"
         } as const
@@ -37,7 +37,7 @@ describe("decode7579Calls", () => {
 
         expect(decoded.mode).toEqual({
             type: "batchcall",
-            revertOnError: false,
+            revertOnError: true,
             selector: "0x00000000",
             context: `0x${"00".repeat(22)}`
         })

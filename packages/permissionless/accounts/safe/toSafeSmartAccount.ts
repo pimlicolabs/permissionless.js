@@ -1,3 +1,4 @@
+import { PublicKey } from "ox"
 import {
     type Account,
     type Address,
@@ -47,7 +48,6 @@ import { getAccountNonce } from "../../actions/public/getAccountNonce.js"
 import { decode7579Calls } from "../../utils/decode7579Calls.js"
 import { encode7579Calls } from "../../utils/encode7579Calls.js"
 import { isSmartAccountDeployed } from "../../utils/isSmartAccountDeployed.js"
-import { getOxExports } from "../../utils/ox.js"
 import { sortAddresses } from "../../utils/sortAddresses.js"
 import { type EthereumProvider, toOwner } from "../../utils/toOwner.js"
 import {
@@ -607,11 +607,13 @@ const encodeMultiSend = (
     })
 }
 
+const erc7579WebAuthnOwnerError =
+    "WebAuthn owners are not supported with erc7579LaunchpadAddress: Safe7579Launchpad cannot validate SafeWebAuthnSharedSigner signatures. Use an ERC-7579 WebAuthn validator module instead."
+
 const get7579LaunchPadInitData = ({
     safe4337ModuleAddress,
     safeSingletonAddress,
     erc7579LaunchpadAddress,
-    safeWebAuthnSharedSignerAddress,
     owners,
     validators,
     executors,
@@ -624,7 +626,6 @@ const get7579LaunchPadInitData = ({
     safe4337ModuleAddress: Address
     safeSingletonAddress: Address
     erc7579LaunchpadAddress: Address
-    safeWebAuthnSharedSignerAddress?: Address
     owners: OwnersArray<readonly (RegularOwner | WebAuthnAccount)[]>
     executors: {
         address: Address
@@ -638,11 +639,8 @@ const get7579LaunchPadInitData = ({
     attestersThreshold: number
 }) => {
     const ownerAddresses = owners.map((owner) => {
-        if ("type" in owner && owner.type === "webAuthn") {
-            if (!safeWebAuthnSharedSignerAddress) {
-                throw new Error("safeWebAuthnSharedSignerAddress not defined")
-            }
-            return safeWebAuthnSharedSignerAddress
+        if (isWebAuthnAccount(owner)) {
+            throw new Error(erc7579WebAuthnOwnerError)
         }
 
         if ("address" in owner && owner.address) {
@@ -747,7 +745,6 @@ const getInitializerCode = async ({
         const initData = get7579LaunchPadInitData({
             safe4337ModuleAddress,
             safeSingletonAddress,
-            safeWebAuthnSharedSignerAddress,
             erc7579LaunchpadAddress,
             owners,
             validators,
@@ -875,7 +872,6 @@ const getInitializerCode = async ({
         safeWebAuthnSharedSignerAddress &&
         safeP256VerifierAddress
     ) {
-        const { PublicKey } = await getOxExports()
         const parsedPublicKey = PublicKey.fromHex(webAuthnOwner.publicKey)
 
         multiCalls.push({
@@ -885,8 +881,8 @@ const getInitializerCode = async ({
                 functionName: "configure",
                 args: [
                     {
-                        x: parsedPublicKey.x,
-                        y: parsedPublicKey.y,
+                        x: BigInt(parsedPublicKey.x),
+                        y: BigInt(parsedPublicKey.y),
                         verifiers: BigInt(safeP256VerifierAddress)
                     }
                 ]
@@ -1129,6 +1125,7 @@ export const getDefaultAddresses = (
 type GetErc7579Params<TErc7579 extends Address | undefined> =
     TErc7579 extends undefined
         ? {
+              owners: OwnersArray<readonly (RegularOwner | WebAuthnAccount)[]>
               safeModuleSetupAddress?: Address
               multiSendAddress?: Address
               multiSendCallOnlyAddress?: Address
@@ -1141,6 +1138,7 @@ type GetErc7579Params<TErc7579 extends Address | undefined> =
               safeModules?: Address[]
           }
         : {
+              owners: readonly RegularOwner[]
               validators?: { address: Address; context: Address }[]
               executors?: {
                   address: Address
@@ -1184,7 +1182,6 @@ export type ToSafeSmartAccountParameters<
         Chain | undefined,
         JsonRpcAccount | LocalAccount | undefined
     >
-    owners: OwnersArray<readonly (RegularOwner | WebAuthnAccount)[]>
     threshold?: bigint
     version: SafeVersion
     entryPoint?: {
@@ -1403,6 +1400,10 @@ export async function toSafeSmartAccount<
         useMultiSendForSetup = true
     } = parameters
 
+    if (erc7579LaunchpadAddress && _owners.some(isWebAuthnAccount)) {
+        throw new Error(erc7579WebAuthnOwnerError)
+    }
+
     const owners = await Promise.all(
         _owners.map(async (owner) => {
             if ("account" in owner) {
@@ -1612,7 +1613,6 @@ export async function toSafeSmartAccount<
                         safe4337ModuleAddress,
                         safeSingletonAddress,
                         erc7579LaunchpadAddress,
-                        safeWebAuthnSharedSignerAddress,
                         owners,
                         threshold,
                         validators,
@@ -1640,7 +1640,7 @@ export async function toSafeSmartAccount<
                                         type: hasMultipleCalls
                                             ? "batchcall"
                                             : "call",
-                                        revertOnError: false,
+                                        revertOnError: true,
                                         selector: "0x",
                                         context: "0x"
                                     },
@@ -1654,7 +1654,7 @@ export async function toSafeSmartAccount<
                 return encode7579Calls({
                     mode: {
                         type: hasMultipleCalls ? "batchcall" : "call",
-                        revertOnError: false,
+                        revertOnError: true,
                         selector: "0x",
                         context: "0x"
                     },

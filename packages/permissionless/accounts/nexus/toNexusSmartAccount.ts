@@ -222,8 +222,7 @@ export async function toNexusSmartAccount(
             return accountAddress
         },
         async getNonce(args) {
-            const TIMESTAMP_ADJUSTMENT = 16777215n // max value for size 3
-            const defaultedKey = (args?.key ?? 0n) % TIMESTAMP_ADJUSTMENT
+            const defaultedKey = (args?.key ?? 0n) & 0xffffffn
             const defaultedValidationMode = "0x00"
             const key = concat([
                 toHex(defaultedKey, { size: 3 }),
@@ -243,7 +242,7 @@ export async function toNexusSmartAccount(
             return encode7579Calls({
                 mode: {
                     type: calls.length > 1 ? "batchcall" : "call",
-                    revertOnError: false,
+                    revertOnError: true,
                     selector: "0x",
                     context: "0x"
                 },

@@ -52,7 +52,7 @@ export function decode7579Calls(callData: Hex): DecodeCallDataReturnType {
     const executionCalldata = decoded.args[1]
 
     const callType = slice(mode, 0, 1) // First byte
-    const revertOnError = slice(mode, 1, 2) // Second byte
+    const execType = slice(mode, 1, 2) // Second byte
     const selector = slice(mode, 6, 10) as Hex
     const context = slice(mode, 10) as Hex
 
@@ -73,7 +73,7 @@ export function decode7579Calls(callData: Hex): DecodeCallDataReturnType {
 
     const decodedMode: ExecutionMode<CallType> = {
         type,
-        revertOnError: BigInt(revertOnError) === BigInt(1),
+        revertOnError: BigInt(execType) === BigInt(0),
         selector,
         context
     }

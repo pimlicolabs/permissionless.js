@@ -1,5 +1,25 @@
 # permissionless
 
+## 0.5.2
+
+### Patch Changes
+
+- 50bf75182af40619fb2f1b4dd468d25a03da8e65: Added `sendUserOperationSync` to `pimlicoActions`, so a smart account client extended with `pimlicoActions` can call `smartAccountClient.sendUserOperationSync(...)`.
+
+## 0.5.1
+
+### Patch Changes
+
+- d4dc348141974be21a9314bb8d6ff0c159b54963: Added `sendUserOperationSync` to `permissionless/actions/pimlico`. It prepares, signs and sends a user operation with `pimlico_sendUserOperationNow` and returns its receipt. If the outcome is unclear it polls for the receipt, and otherwise throws a `SendUserOperationSyncError` whose `kind` and `canResend` say what happened and whether resending is safe.
+
+## 0.5.0
+
+### Minor Changes
+
+- 2c16bbcf89030c5c701cb74354526ee67f86ef5f: `ox` is now a regular dependency (`^1.8.8`) instead of an optional peer dependency, fixing npm ERESOLVE / invalid peer errors when installed alongside viem versions that ship a different `ox`.
+
+  Breaking: `getOxExports` and `hasOxModule` were removed from `permissionless/utils`. Import from `ox` directly instead.
+
 ## 0.4.1
 
 ### Patch Changes
