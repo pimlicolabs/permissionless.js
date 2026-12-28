@@ -15,7 +15,7 @@ env:
 
 jobs:
   changesets:
-    if: github.event_name != 'pull_request'
+    if: github.event_name == 'push' && github.repository_owner == 'pimlicolabs'
     name: Changesets
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -40,7 +40,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   release:
-    if: github.event_name != 'pull_request'
+    if: github.event_name == 'push' && github.repository_owner == 'pimlicolabs'
     name: Release
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -71,7 +71,7 @@ jobs:
           NPM_CONFIG_PROVENANCE: true
 
   canary:
-    if: github.event_name != 'pull_request'
+    if: github.event_name == 'push' && github.repository_owner == 'pimlicolabs'
     name: Release canary
     runs-on: ubuntu-latest
     timeout-minutes: 15
