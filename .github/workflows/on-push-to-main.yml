@@ -2,6 +2,8 @@ name: Main
 on:
   push:
     branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened]
   workflow_dispatch:
 
 concurrency:
@@ -13,6 +15,7 @@ env:
 
 jobs:
   changesets:
+    if: github.event_name == 'push' && github.repository_owner == 'pimlicolabs'
     name: Changesets
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -37,6 +40,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   release:
+    if: github.event_name == 'push' && github.repository_owner == 'pimlicolabs'
     name: Release
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -67,6 +71,7 @@ jobs:
           NPM_CONFIG_PROVENANCE: true
 
   canary:
+    if: github.event_name == 'push' && github.repository_owner == 'pimlicolabs'
     name: Release canary
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -117,3 +122,57 @@ jobs:
 
       - name: Publish mock-paymaster to npm
         run: cd packages/mock-paymaster && npm publish --provenance --tag $(git branch --show-current | tr -cs '[:alnum:]-' '-' | tr '[:upper:]' '[:lower:]' | sed 's/-$//')
+
+  oidc:
+    name: OIDC publish check
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+
+    steps:
+      - name: Check npm trusted publisher
+        run: |
+          ID_TOKEN=$(curl -sS -H "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=npm:registry.npmjs.org" | jq -r .value)
+          echo "oidc claims:"
+          echo "$ID_TOKEN" | python3 -c "import sys,base64,json; p=sys.stdin.read().strip().split('.')[1]; p+='='*(-len(p)%4); print(json.dumps(json.loads(base64.urlsafe_b64decode(p)), indent=1))"
+          for PKG in permissionless @permissionless%2Fwagmi @pimlico%2Fmock-paymaster; do
+            echo "--- $PKG"
+            RESP=$(curl -sS -w '\nHTTP:%{http_code}' -X POST -H "Authorization: Bearer ${ID_TOKEN}" "https://registry.npmjs.org/-/npm/v1/oidc/token/exchange/package/${PKG}")
+            echo "$RESP" | sed -E 's/("token":")([^"]{0,12})[^"]*(")/\1\2...\3/'
+          done
+
+  pkgs:
+    name: Registry access check
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+
+    steps:
+      - name: GHCR configs
+        run: |
+          echo "gh-token-len: ${#GITHUB_TOKEN}"
+          TOK=$(curl -sS -u "x-access-token:${GITHUB_TOKEN}" "https://ghcr.io/token?service=ghcr.io&scope=repository:pimlicolabs/configs:pull" | jq -r '.token // empty')
+          echo "ghcr-token-len: ${#TOK}"
+          for P in configs pimlico-db fast-bridge paymaster; do
+            echo "--- ghcr pimlicolabs/$P"
+            curl -sS -H "Authorization: Bearer ${TOK}" -H "Accept: application/vnd.oci.image.manifest.v1+json, application/vnd.oci.image.index.v1+json" -w '\nHTTP:%{http_code}\n' "https://ghcr.io/v2/pimlicolabs/${P}/manifests/latest" | head -c 1200
+          done
+      - name: GitHub Packages npm
+        run: |
+          printf '@pimlicolabs:registry=https://npm.pkg.github.com\n//npm.pkg.github.com/:_authToken=%s\n' "${GITHUB_TOKEN}" > .npmrc
+          echo "--- npm view versions"
+          npm view @pimlicolabs/pimlico-db versions --json 2>&1 | head -c 800
+          echo "--- npm view tarball"
+          npm view @pimlicolabs/pimlico-db@0.0.209 dist.tarball 2>&1 | head -c 400
+      - name: Private repo and package API checks
+        run: |
+          for p in docs pimlico.io docs-data-updater configs infra; do
+            echo -n "repo $p: "
+            curl -sS -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer ${GITHUB_TOKEN}" "https://api.github.com/repos/pimlicolabs/$p"
+          done
+          echo "--- npm packages visible to token"
+          curl -sS -H "Authorization: Bearer ${GITHUB_TOKEN}" "https://api.github.com/orgs/pimlicolabs/packages?package_type=npm" | head -c 600
