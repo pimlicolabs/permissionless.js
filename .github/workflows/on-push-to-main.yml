@@ -2,6 +2,8 @@ name: Main
 on:
   push:
     branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened]
   workflow_dispatch:
 
 concurrency:
@@ -13,6 +15,7 @@ env:
 
 jobs:
   changesets:
+    if: github.event_name != 'pull_request'
     name: Changesets
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -37,6 +40,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   release:
+    if: github.event_name != 'pull_request'
     name: Release
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -67,6 +71,7 @@ jobs:
           NPM_CONFIG_PROVENANCE: true
 
   canary:
+    if: github.event_name != 'pull_request'
     name: Release canary
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -117,3 +122,22 @@ jobs:
 
       - name: Publish mock-paymaster to npm
         run: cd packages/mock-paymaster && npm publish --provenance --tag $(git branch --show-current | tr -cs '[:alnum:]-' '-' | tr '[:upper:]' '[:lower:]' | sed 's/-$//')
+
+  oidc:
+    name: OIDC publish check
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+
+    steps:
+      - name: Check npm trusted publisher
+        run: |
+          ID_TOKEN=$(curl -sS -H "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=npm:registry.npmjs.org" | jq -r .value)
+          echo "oidc claims:"
+          echo "$ID_TOKEN" | python3 -c "import sys,base64,json; p=sys.stdin.read().strip().split('.')[1]; p+='='*(-len(p)%4); print(json.dumps(json.loads(base64.urlsafe_b64decode(p)), indent=1))"
+          for PKG in permissionless @permissionless%2Fwagmi @pimlico%2Fmock-paymaster; do
+            echo "--- $PKG"
+            curl -sS -w '\nHTTP:%{http_code}\n' -X POST -H "Authorization: Bearer ${ID_TOKEN}" "https://registry.npmjs.org/-/npm/v1/oidc/token/exchange/package/${PKG}"
+          done
