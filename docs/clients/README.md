@@ -34,7 +34,7 @@ await client.myMethod({ ... })
 |-----------|--------|---------------|
 | `smartAccountActions` | `permissionless/clients` | `sendTransaction`, `signMessage`, `signTypedData`, `writeContract`, `sendCalls`, `getCallsStatus` |
 | `pimlicoActions({ entryPoint })` | `permissionless/actions/pimlico` | `getUserOperationGasPrice`, `getUserOperationStatus`, `sponsorUserOperation`, `validateSponsorshipPolicies`, `getTokenQuotes`, `estimateErc20PaymasterCost`, `sendCompressedUserOperation` |
-| `erc7579Actions()` | `permissionless/actions/erc7579` | `accountId`, `installModule`, `installModules`, `isModuleInstalled`, `supportsModule`, `supportsExecutionMode`, `uninstallModule`, `uninstallModules` |
+| `erc7579Actions()` | `permissionless/actions/erc7579` | `accountId`, `getInstalledModules`, `installModule`, `installModules`, `isModuleInstalled`, `supportsModule`, `supportsExecutionMode`, `uninstallModule`, `uninstallModules` |
 
 ## When to Use Which Client
 

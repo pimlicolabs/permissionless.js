@@ -4,6 +4,12 @@ import type {
     SmartAccount
 } from "viem/account-abstraction"
 import { accountId } from "./accountId.js"
+import {
+    GetInstalledModulesNotSupportedError,
+    type GetInstalledModulesParameters,
+    type GetInstalledModulesReturnType,
+    getInstalledModules
+} from "./getInstalledModules.js"
 import { type InstallModuleParameters, installModule } from "./installModule.js"
 import {
     type InstallModulesParameters,
@@ -36,6 +42,9 @@ export type Erc7579Actions<TSmartAccount extends SmartAccount | undefined> = {
     accountId: (
         args?: GetSmartAccountParameter<TSmartAccount>
     ) => Promise<string>
+    getInstalledModules: (
+        args: GetInstalledModulesParameters<TSmartAccount>
+    ) => Promise<GetInstalledModulesReturnType>
     installModule: (
         args: InstallModuleParameters<TSmartAccount>
     ) => Promise<Hash>
@@ -60,6 +69,8 @@ export type Erc7579Actions<TSmartAccount extends SmartAccount | undefined> = {
 }
 
 export type {
+    GetInstalledModulesParameters,
+    GetInstalledModulesReturnType,
     InstallModuleParameters,
     IsModuleInstalledParameters,
     CallType,
@@ -71,7 +82,9 @@ export type {
 }
 
 export {
+    GetInstalledModulesNotSupportedError,
     accountId,
+    getInstalledModules,
     installModule,
     installModules,
     isModuleInstalled,
@@ -86,6 +99,7 @@ export function erc7579Actions() {
         client: Client<Transport, Chain | undefined, TSmartAccount>
     ): Erc7579Actions<TSmartAccount> => ({
         accountId: (args) => accountId(client, args),
+        getInstalledModules: (args) => getInstalledModules(client, args),
         installModule: (args) => installModule(client, args),
         installModules: (args) => installModules(client, args),
         isModuleInstalled: (args) => isModuleInstalled(client, args),
