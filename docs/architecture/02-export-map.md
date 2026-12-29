@@ -150,6 +150,7 @@ import { erc7579Actions, installModule } from "permissionless/actions/erc7579"
 |--------|------|-------------|
 | `erc7579Actions` | decorator factory | Returns decorator adding all ERC-7579 methods |
 | `accountId` | function | Get account's ERC-7579 ID |
+| `getInstalledModules` | function | List installed validators or executors |
 | `installModule` | function | Install a single module |
 | `installModules` | function | Install multiple modules |
 | `isModuleInstalled` | function | Check if module is installed |
@@ -158,6 +159,9 @@ import { erc7579Actions, installModule } from "permissionless/actions/erc7579"
 | `uninstallModule` | function | Uninstall a single module |
 | `uninstallModules` | function | Uninstall multiple modules |
 | `Erc7579Actions` | type | Actions object type |
+| `GetInstalledModulesNotSupportedError` | class | Thrown by `getInstalledModules` when the account has no listing function |
+| `GetInstalledModulesParameters` | type | Query params |
+| `GetInstalledModulesReturnType` | type | Page of modules and next cursor |
 | `InstallModuleParameters` | type | Install params |
 | `InstallModulesParameters` | type | Batch install params |
 | `IsModuleInstalledParameters` | type | Query params |

@@ -13,6 +13,7 @@ import {
     uninstallModule,
     uninstallModules,
     isModuleInstalled,
+    getInstalledModules,
     supportsModule,
     supportsExecutionMode,
 } from "permissionless/actions/erc7579"
@@ -24,6 +25,8 @@ import type {
     UninstallModuleParameters,
     UninstallModulesParameters,
     IsModuleInstalledParameters,
+    GetInstalledModulesParameters,
+    GetInstalledModulesReturnType,
     SupportsModuleParameters,
     SupportsExecutionModeParameters,
     ModuleType,
@@ -197,6 +200,52 @@ const installed = await client.isModuleInstalled({
 })
 
 console.log("Module installed:", installed) // true or false
+```
+
+---
+
+## `getInstalledModules`
+
+Lists the validators or executors installed on the account, one page at a time.
+
+```typescript
+async function getInstalledModules(
+    client: Client,
+    args: GetInstalledModulesParameters
+): Promise<{ modules: readonly Address[]; nextCursor: Address | undefined }>
+```
+
+ERC-7579 does not define a listing function. This action calls `getValidatorsPaginated` and `getExecutorsPaginated`, which these accounts have:
+
+| Account | Deployed | Not deployed yet |
+|---------|----------|------------------|
+| Nexus | Yes | Yes |
+| Safe with ERC-7579 | Yes | No, the launchpad does not have these functions |
+
+Other accounts, such as Kernel, throw `GetInstalledModulesNotSupportedError`. They never return an empty list for a missing function. RPC errors, and reverts such as an unknown `cursor`, are thrown unchanged.
+
+### Parameters
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `type` | `"validator" \| "executor"` | Yes | Module type to list. Hooks and fallbacks have no shared listing function |
+| `pageSize` | `bigint` | No | Maximum number of modules to return (default `100n`). The account reverts on `0n`. A very large value can run out of gas |
+| `cursor` | `Address` | No | `nextCursor` of the previous page. Defaults to the start of the list |
+| `account` | `SmartAccount` | No | Override client's account |
+
+`nextCursor` is `undefined` on the last page.
+
+### Example
+
+```typescript
+const validators: Address[] = []
+let cursor: Address | undefined
+
+do {
+    const page = await client.getInstalledModules({ type: "validator", cursor })
+    validators.push(...page.modules)
+    cursor = page.nextCursor
+} while (cursor)
 ```
 
 ---
