@@ -49,6 +49,8 @@ import {
     NEXUS_BOOTSTRAP_LIB_CREATECALL,
     NEXUS_K1_VALIDATOR_CREATECALL,
     NEXUS_K1_VALIDATOR_FACTORY_CREATECALL,
+    P256_VERIFIER_ADDRESS,
+    P256_VERIFIER_BYTECODE,
     SAFE_7579_LAUNCHPAD_CREATECALL,
     SAFE_7579_MODULE_CREATECALL,
     SAFE_7579_REGISTRY_CREATECALL,
@@ -127,6 +129,11 @@ export const setupContracts = async (rpc: string) => {
     await anvilClient.setCode({
         address: SAFE_SINGLETON_FACTORY,
         bytecode: SAFE_SINGLETON_FACTORY_BYTECODE
+    })
+
+    await anvilClient.setCode({
+        address: P256_VERIFIER_ADDRESS,
+        bytecode: P256_VERIFIER_BYTECODE
     })
 
     const deployHashes = await Promise.all([
@@ -763,6 +770,7 @@ export const setupContracts = async (rpc: string) => {
         "0xBAC849bB641841b44E965fB01A4Bf5F074f84b4D", // Kernel v0.3.1 Account Logic
         "0xaac5D4240AF87249B3f71BC8E4A2cae074A3E419", // Kernel v0.3.1 Factory
         "0x7ab16Ff354AcB328452F1D445b3Ddee9a91e9e69", // Kernel v0.3.1 WebAuthn Validator
+        P256_VERIFIER_ADDRESS, // Daimo P256Verifier (Kernel WebAuthn validator)
         "0xD830D15D3dc0C269F3dBAa0F3e8626d33CFdaBe1", // Kernel v0.3.2 Account Logic
         "0x7a1dBAB750f12a90EB1B60D2Ae3aD17D4D81EfFe", // Kernel v0.3.2 Factory
         "0xd6CEDDe84be40893d153Be9d467CD6aD37875b28", // Kernel v0.3.3 Account Logic

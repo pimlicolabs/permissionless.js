@@ -14,6 +14,7 @@ import {
     encodeAbiParameters,
     encodeFunctionData,
     encodePacked,
+    hashMessage,
     toHex,
     zeroAddress
 } from "viem"
@@ -310,7 +311,9 @@ export async function toEtherspotSmartAccount<entryPointVersion extends "0.7">(
         },
         async signMessage({ message }) {
             let signature: Hex = await localOwner.signMessage({
-                message
+                // The validator also accepts EIP-191 of the hash: sign that, so a
+                // message signature is never `personal_sign(userOpHash)`.
+                message: { raw: hashMessage(message) }
             })
             const potentiallyIncorrectV = Number.parseInt(
                 signature.slice(-2),

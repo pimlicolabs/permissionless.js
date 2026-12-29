@@ -9,7 +9,7 @@ import {
 } from "viem"
 import type { WebAuthnAccount } from "viem/account-abstraction"
 import { isWebAuthnAccount } from "./isWebAuthnAccount.js"
-import { signMessage } from "./signMessage.js"
+import { signHashWithWebAuthn } from "./signMessage.js"
 import {
     type WrapMessageHashParams,
     wrapMessageHash
@@ -84,14 +84,7 @@ export async function signTypedData(
     })
 
     if (isWebAuthnAccount(owner)) {
-        return signMessage({
-            message: { raw: wrappedMessageHash },
-            owner,
-            address: accountAddress,
-            version: accountVersion,
-            chainId,
-            eip7702: false
-        })
+        return signHashWithWebAuthn({ owner, hash: wrappedMessageHash })
     }
 
     return owner.signMessage({
